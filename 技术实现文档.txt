@@ -1,0 +1,228 @@
+===========================================================
+软件名称：VisionClick 桌面自动化编排工具
+版本：v1.0
+文档类型：技术实现文档（完整可重建版本）
+===========================================================
+
+一、项目概述
+
+VisionClick 是一款基于 PyQt5 的桌面自动化编排工具，允许用户通过图形化拖拽方式创建自动化流程。
+核心功能包括：OCR文字识别、鼠标点击、键盘输入、复制粘贴、等待等操作的组合编排。
+
+二、技术栈
+
+| 分类 | 技术 | 版本 | 用途 |
+|------|------|------|------|
+| 语言 | Python | 3.10+ | 核心开发语言 |
+| UI框架 | PyQt5 | 5.15.10 | 图形界面 |
+| 自动化 | PyAutoGUI | 0.9.54 | 鼠标键盘模拟、截图 |
+| OCR引擎 | EasyOCR | 1.7.1 | 文字识别 |
+| 图像处理 | Pillow | 10.2.0 | 图片处理 |
+| 剪贴板 | pyperclip | 1.8.2 | 剪贴板操作 |
+| 热键监听 | pynput | 1.7.6 | 全局热键 |
+| 打包工具 | PyInstaller | 6.0+ | 打包exe |
+
+三、文件结构
+
+```
+项目根目录/
+├── main.py                      # 入口文件
+├── requirements.txt             # 依赖清单
+├── config.json                  # 用户配置
+├── models/                      # EasyOCR模型
+│   ├── craft_mlt_25k.pth
+│   └── zh_sim_g2.pth
+├── core/                        # 核心模块
+│   ├── __init__.py
+│   ├── step_data.py             # 数据模型
+│   ├── ocr_engine.py            # OCR引擎封装
+│   ├── automation.py            # PyAutoGUI封装
+│   ├── action_executor.py       # 原子操作执行器
+│   ├── executor.py              # 执行引擎
+│   └── hotkey_listener.py       # 热键监听
+├── ui/                          # UI模块
+│   ├── __init__.py
+│   ├── main_window.py           # 主窗口
+│   ├── step_list_widget.py      # 步骤列表控件
+│   ├── action_edit_dialog.py    # 操作编辑对话框
+│   ├── region_selector.py       # 区域选择器
+│   ├── point_picker.py          # 点选器
+│   └── log_browser.py           # 日志显示
+└── utils/                       # 工具函数
+    ├── __init__.py
+    ├── file_io.py               # 文件读写
+    └── constants.py             # 常量定义
+```
+
+四、核心模块详细说明
+
+4.1 数据模型 (core/step_data.py)
+
+**枚举类型：**
+- ActionType: OCR, CLICK, INPUT, COPY, PASTE, COPY_OCR_RESULT, WAIT
+- ClickType: SINGLE, DOUBLE, LONG, SLIDE
+- TextSource: CUSTOM, CLIPBOARD, OCR_RESULT
+- TargetSource: OCR_RESULT, ABSOLUTE, REGION_CENTER
+
+**Action类：**
+- 属性：type, delay_after_ms, params
+- 方法：to_dict(), from_dict()
+
+**Step类：**
+- 属性：name, actions, delay_after_step_ms, roi
+- 方法：to_dict(), from_dict()
+
+4.2 OCR引擎 (core/ocr_engine.py)
+
+- 单例模式，全局唯一实例
+- 模型路径：../models/
+- GPU禁用（CPU运行）
+- 方法：recognize(image) -> List[Tuple[bbox, text, confidence]]
+
+4.3 自动化封装 (core/automation.py)
+
+- click(x, y, click_type, long_press_ms) - 模拟点击
+- slide(start_x, start_y, end_x, end_y) - 滑动操作
+- write_text(text, interval_ms) - 输入文字（通过剪贴板）
+- hotkey(keys) - 模拟热键
+- screenshot(region) - 截图
+- get_region_center(roi) - 获取区域中心
+
+4.4 操作执行器 (core/action_executor.py)
+
+- execute(action, step_roi, global_delay_ms) - 执行操作
+- _exec_ocr() - OCR识别
+- _exec_click() - 点击操作
+- _exec_input() - 输入文字
+- _exec_copy() - 复制
+- _exec_paste() - 粘贴
+- _exec_copy_ocr_result() - 复制OCR结果
+- _exec_wait() - 等待
+
+4.5 执行引擎 (core/executor.py)
+
+- 继承QThread
+- 支持暂停/停止/继续
+- OCR失败时等待用户决策
+- 信号：log_signal, step_started, step_finished, action_started, action_finished, ocr_failed_signal, execution_finished
+
+4.6 热键监听 (core/hotkey_listener.py)
+
+- F1: 开始/暂停
+- F2: 停止
+
+五、UI模块详细说明
+
+5.1 主窗口 (ui/main_window.py)
+
+- 左侧：操作库列表（支持拖拽）
+- 右侧：步骤列表
+- 底部：日志显示
+- 工具栏：新建、打开、保存、添加步骤、开始、暂停、停止
+
+5.2 步骤列表控件 (ui/step_list_widget.py)
+
+- StepWidget: 单个步骤控件
+- ActionWidget: 单个操作控件
+- 支持拖拽排序
+- 支持编辑操作参数
+
+5.3 操作编辑对话框 (ui/action_edit_dialog.py)
+
+- 动态生成控件
+- 支持点选坐标功能
+- 根据操作类型显示不同参数
+- 长按时长仅在长按类型时显示
+
+5.4 区域选择器 (ui/region_selector.py)
+
+- 全屏无边框窗口
+- 半透明遮罩
+- 鼠标拖拽选择区域
+
+5.5 点选器 (ui/point_picker.py)
+
+- 全屏无边框窗口
+- 十字准星跟随鼠标
+- 点击获取坐标
+
+六、数据持久化
+
+流程保存为JSON格式：
+```json
+[
+  {
+    "name": "步骤1",
+    "actions": [
+      {
+        "type": "ocr",
+        "delay_after_ms": 0,
+        "params": {"scope": "region"}
+      }
+    ],
+    "delay_after_step_ms": 100,
+    "roi": {"x": 100, "y": 100, "width": 200, "height": 200}
+  }
+]
+```
+
+七、执行流程
+
+1. 用户创建/加载步骤流程
+2. 点击开始执行
+3. ExecutorThread启动
+4. 遍历步骤列表
+5. 遍历每个步骤的操作
+6. ActionExecutor执行操作
+7. OCR失败时弹出对话框询问用户
+8. 执行完成或停止
+
+八、安装与运行
+
+8.1 环境要求
+
+- Python 3.10+（64位）
+- Windows 10/11
+
+8.2 安装依赖
+
+```bash
+pip install -r requirements.txt
+```
+
+8.3 运行
+
+```bash
+python main.py
+```
+
+8.4 打包
+
+```bash
+pyinstaller --onefile --windowed --name VisionClick --icon=icon.ico --add-data "models;models" main.py
+```
+
+九、核心配置
+
+配置文件 config.json：
+```json
+{
+  "global_delay_ms": 100,
+  "hotkey_enabled": true,
+  "highlight_radius": 20,
+  "highlight_border_width": 3,
+  "highlight_duration_ms": 300
+}
+```
+
+十、注意事项
+
+1. OCR首次运行需要加载模型，可能较慢
+2. 热键可能被安全软件拦截
+3. 需要管理员权限才能正常运行
+4. 屏幕分辨率影响坐标精度
+5. OCR模型文件较大，需妥善保存
+
+===========================================================
+文档结束 - 完整可重建版本
+===========================================================

@@ -1,0 +1,5 @@
+PyQt5==5.15.10
+pyautogui==0.9.54
+Pillow==10.2.0
+pyperclip==1.8.2
+pynput==1.7.6

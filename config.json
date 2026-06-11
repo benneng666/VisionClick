@@ -1,0 +1,7 @@
+{
+    "global_delay_ms": 100,
+    "hotkey_enabled": true,
+    "highlight_radius": 20,
+    "highlight_border_width": 3,
+    "highlight_duration_ms": 300
+}
